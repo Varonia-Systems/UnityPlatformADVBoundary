@@ -145,6 +145,7 @@ namespace VaroniaBackOffice
 
         // Instances de prefabs d'obstacles spawnés depuis le JSON (détruites au Clear).
         private readonly List<GameObject> _obstacleInstances = new List<GameObject>();
+        private string _lastObstacleSceneName;
 
         /// <summary>True si le joueur est en dehors de la boundary principale.</summary>
         public bool IsOutside { get; private set; }
@@ -232,6 +233,8 @@ namespace VaroniaBackOffice
             if (BackOfficeVaronia.Instance != null)
                 BackOfficeVaronia.OnConfigLoaded += OnConfigLoaded;
             BackOfficeVaronia.OnMovieChanged += ApplyMovieMode;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+            UnityEngine.SceneManagement.SceneManager.activeSceneChanged += OnActiveSceneChanged;
         }
 
         private void OnDestroy()
@@ -239,8 +242,32 @@ namespace VaroniaBackOffice
             VaroniaSpatialLoader.OnLoaded -= OnSpatialLoaded;
             BackOfficeVaronia.OnConfigLoaded -= OnConfigLoaded;
             BackOfficeVaronia.OnMovieChanged -= ApplyMovieMode;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
+            UnityEngine.SceneManagement.SceneManager.activeSceneChanged -= OnActiveSceneChanged;
             if (_instance == this) _instance = null;
             Clear();
+        }
+
+        private void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+        {
+            // En Single, la scène chargée devient la scène active ; en Additive, on laisse activeSceneChanged gérer.
+            if (mode == UnityEngine.SceneManagement.LoadSceneMode.Single)
+                TryRebuildObstaclesForScene(scene.name);
+        }
+
+        private void OnActiveSceneChanged(UnityEngine.SceneManagement.Scene previous, UnityEngine.SceneManagement.Scene next)
+        {
+            TryRebuildObstaclesForScene(next.name);
+        }
+
+        private void TryRebuildObstaclesForScene(string sceneName)
+        {
+            if (string.IsNullOrEmpty(sceneName) || sceneName == _lastObstacleSceneName)
+                return;
+            if (VaroniaSpatialLoader.Data == null || GlobalConfig.SpatialSyncDisabled)
+                return;
+
+            RebuildObstacles(sceneName);
         }
 
         private void OnSpatialLoaded()
@@ -404,10 +431,13 @@ namespace VaroniaBackOffice
             // Option globale lue depuis le spatial (SpatialConfig / NewSpatial.json).
             _beepOnApproach = spatial.BeepOnApproach;
 
+            string activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            _lastObstacleSceneName = activeScene;
+
             for (int i = 0; i < spatial.Boundaries.Count; i++)
             {
                 BuildBoundary(spatial.Boundaries[i], i);
-                BuildObstacles(spatial.Boundaries[i], i);
+                BuildObstacles(spatial.Boundaries[i], i, activeScene);
             }
 
             Debug.Log($"[AdvBoundary] {_renderables.Count} boundary(ies), {_obstacleInstances.Count} obstacle(s) construits.");
@@ -523,17 +553,44 @@ namespace VaroniaBackOffice
         // ─── Obstacles ──────────────────────────────────────────────────────────────
 
         /// <summary>
+        /// Détruit et reconstruit uniquement les obstacles pour la scène indiquée
+        /// (utile lors d'un changement de scène quand la boundary est DontDestroyOnLoad).
+        /// </summary>
+        public void RebuildObstacles(string sceneName = null)
+        {
+            ClearObstacles();
+
+            if (GlobalConfig.SpatialSyncDisabled)
+                return;
+
+            var spatial = VaroniaSpatialLoader.Data as Spatial;
+            if (spatial?.Boundaries == null || spatial.Boundaries.Count == 0)
+                return;
+
+            string targetScene = !string.IsNullOrEmpty(sceneName)
+                ? sceneName
+                : UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            _lastObstacleSceneName = targetScene;
+
+            for (int i = 0; i < spatial.Boundaries.Count; i++)
+                BuildObstacles(spatial.Boundaries[i], i, targetScene);
+
+            Debug.Log($"[AdvBoundary] Scène '{targetScene}' : {_obstacleInstances.Count} obstacle(s) reconstruits.");
+        }
+
+        /// <summary>
         /// Instancie le prefab (Small/Medium/Large, configuré dans Project Settings) pour chaque
         /// obstacle du JSON de cette boundary, et applique ses options au spawn :
         /// Position / Rotation / Scale sur le transform (repère local identique aux points de boundary),
         /// puis transmission des données complètes (dont SpecialId) via IAdvObstacle si présent.
         /// </summary>
-        private void BuildObstacles(Boundary_ boundary, int index)
+        private void BuildObstacles(Boundary_ boundary, int index, string sceneName = null)
         {
             if (boundary?.Obstacles == null) return;
 
             // Scène active → sélectionne l'éventuel override de prefabs propre à cette map.
-            string sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            if (string.IsNullOrEmpty(sceneName))
+                sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
 
             for (int oi = 0; oi < boundary.Obstacles.Count; oi++)
             {
@@ -1076,6 +1133,11 @@ namespace VaroniaBackOffice
             }
             _renderables.Clear();
 
+            ClearObstacles();
+        }
+
+        private void ClearObstacles()
+        {
             foreach (var go in _obstacleInstances)
                 if (go != null) Destroy(go);
             _obstacleInstances.Clear();
