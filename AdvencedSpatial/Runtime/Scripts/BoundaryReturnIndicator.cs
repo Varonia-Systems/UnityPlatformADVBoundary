@@ -101,13 +101,8 @@ namespace VaroniaBackOffice
         }
 
         // ─── Spectator gating (idem BoundaryOutOfBoundsUI) ────────────────────────
-        private static bool IsSpectator()
-        {
-            var bo = BackOfficeVaronia.Instance;
-            if (bo == null || bo.config == null) return false;
-            var m = bo.config.DeviceMode;
-            return m == DeviceMode.Server_Spectator || m == DeviceMode.Client_Spectator;
-        }
+        // Détection centralisée : source unique dans BackOfficeVaronia.
+        private static bool IsSpectator() => BackOfficeVaronia.IsSpectator();
 
         // ─── Construction procédurale ─────────────────────────────────────────────
 

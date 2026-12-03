@@ -47,6 +47,13 @@ namespace VaroniaBackOffice
 
         // ─── Lifecycle ─────────────────────────────────────────────────────────
 
+        private void Awake()
+        {
+            // Pulsar : pas d'UI de debug permanente (désactivé avant OnEnable → aucun panneau créé).
+            // AdvBoundary continue d'écrire IsInsideBoundary/DistanceToWall, sans effet.
+            if (GlobalConfig.IsPulsarStreamer()) enabled = false;
+        }
+
         private void OnEnable()
         {
             BackOfficeVaronia.OnMovieChanged += OnMovieChanged;
@@ -92,13 +99,8 @@ namespace VaroniaBackOffice
         }
 
         // Caché sur tous les rôles spectateurs (Server_Spectator + Client_Spectator).
-        private static bool IsHiddenByDeviceMode()
-        {
-            var inst = BackOfficeVaronia.Instance;
-            if (inst == null || inst.config == null) return false;
-            var m = inst.config.DeviceMode;
-            return m == DeviceMode.Server_Spectator || m == DeviceMode.Client_Spectator;
-        }
+        // Détection centralisée : source unique dans BackOfficeVaronia.
+        private static bool IsHiddenByDeviceMode() => BackOfficeVaronia.IsSpectator();
 
 #if VBO_UITOOLKIT_OVERLAYS
         // ════════════════════════════════════════════════════════════════════════

@@ -7,7 +7,7 @@ using UnityEngine;
 namespace VaroniaBackOffice.EditorTools
 {
     /// <summary>
-    /// Onglet Project Settings ▸ Varonia ▸ Advanced Boundary.
+    /// Onglet Project Settings ▸ Varonia Back Office ▸ Advanced Boundary.
     /// Skin cartes/accent aligné sur "Varonia Back Office". Gère le layer, les colliders de mur,
     /// les prefabs d'obstacles par défaut (Small/Medium/Large) et des overrides par scène.
     /// </summary>
@@ -77,7 +77,7 @@ namespace VaroniaBackOffice.EditorTools
         [SettingsProvider]
         public static SettingsProvider CreateProvider()
         {
-            return new SettingsProvider("Project/Varonia/Advanced Boundary", SettingsScope.Project)
+            return new SettingsProvider("Project/Varonia Back Office/Advanced Boundary", SettingsScope.Project)
             {
                 label = "Advanced Boundary",
                 keywords = new HashSet<string>(new[]

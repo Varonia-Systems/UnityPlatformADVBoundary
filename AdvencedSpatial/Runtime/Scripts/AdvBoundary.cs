@@ -341,13 +341,8 @@ namespace VaroniaBackOffice
         /// <summary>True when the device is a spectator (server or client). Spectators
         /// fly freely, so the boundary proximity/out-of-bounds sound is muted for them.
         /// Read live so a runtime DeviceMode change is honoured.</summary>
-        private static bool IsSpectator()
-        {
-            var bo = BackOfficeVaronia.Instance;
-            if (bo == null || bo.config == null) return false;
-            var mode = bo.config.DeviceMode;
-            return mode == DeviceMode.Server_Spectator || mode == DeviceMode.Client_Spectator;
-        }
+        // Détection centralisée : source unique dans BackOfficeVaronia.
+        private static bool IsSpectator() => BackOfficeVaronia.IsSpectator();
 
         // ─── Audio Setup ──────────────────────────────────────────────────────────
 
